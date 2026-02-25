@@ -1,0 +1,23 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+Release/
+
+# Visual Studio / VS Code user files
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Logs and temp files
+*.log
+*.tmp
+*.temp
+
+# Local environment config
+.env
+!.env.sample
+
+# Workshop uploader runtime output
+_Workshop/steam_workshop_uploader.txt

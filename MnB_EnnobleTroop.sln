@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MnB_EnnobleTroop", "MnB_EnnobleTroop.csproj", "{16386C65-D946-B8D6-3308-3933C8E51A5F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{16386C65-D946-B8D6-3308-3933C8E51A5F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{16386C65-D946-B8D6-3308-3933C8E51A5F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{16386C65-D946-B8D6-3308-3933C8E51A5F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{16386C65-D946-B8D6-3308-3933C8E51A5F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {6D4C53BD-A9CB-4064-8EB1-1AD5F43DFC02}
+	EndGlobalSection
+EndGlobal

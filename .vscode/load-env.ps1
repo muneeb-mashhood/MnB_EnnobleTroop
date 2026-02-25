@@ -1,0 +1,31 @@
+function Load-EnvFile {
+  param([string]$Path)
+
+  if (-not (Test-Path $Path)) {
+    return
+  }
+
+  Get-Content $Path | ForEach-Object {
+    $line = $_.Trim()
+    if (-not $line -or $line.StartsWith("#")) {
+      return
+    }
+
+    $idx = $line.IndexOf("=")
+    if ($idx -lt 1) {
+      return
+    }
+
+    $name = $line.Substring(0, $idx).Trim()
+    $value = $line.Substring($idx + 1).Trim()
+    if (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'"))) {
+      $value = $value.Substring(1, $value.Length - 2)
+    }
+
+    if ($name.Length -eq 0) {
+      return
+    }
+
+    [System.Environment]::SetEnvironmentVariable($name, $value, "Process")
+  }
+}

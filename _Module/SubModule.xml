@@ -1,0 +1,41 @@
+<Module>
+	<Name value="MnB Ennoble Troop"/>
+	<Id value="sy.MnBEnnobleTroop"/>
+	<Version value="v0.1.0.0"/>
+	<DefaultModule value="false"/>
+	<SingleplayerModule value="true"/>
+	<MultiplayerModule value="false"/>
+	<Official value="false"/>
+	<DependedModules>
+		<DependedModule Id="Native"/>
+		<DependedModule Id="SandBoxCore"/>
+		<DependedModule Id="Sandbox"/>
+		<DependedModule Id="StoryMode"/>
+	</DependedModules>
+	<DependedModuleMetadata>
+		<DependedModuleMetadata id="Native" order="LoadBeforeThis"/>
+		<DependedModuleMetadata id="SandBoxCore" order="LoadBeforeThis"/>
+		<DependedModuleMetadata id="Sandbox" order="LoadBeforeThis"/>
+		<DependedModuleMetadata id="StoryMode" order="LoadBeforeThis"/>
+	</DependedModuleMetadata>
+	<Xmls>
+		<XmlNode>
+			<XmlName id="NPCCharacters" path="spnpccharacters" />
+			<IncludedGameTypes>
+				<GameType value="Campaign" />
+				<GameType value="CampaignStoryMode" />
+			</IncludedGameTypes>
+		</XmlNode>
+	</Xmls>
+	<SubModules>
+		<SubModule>
+			<Name value="MnB_EnnobleTroop"/>
+			<DLLName value="MnB_EnnobleTroop.dll"/>
+			<SubModuleClassType value="MnBEnnobleTroop.EnnobleTroopSubModule"/>
+			<Tags>
+				<Tag key="DedicatedServerType" value="none"/>
+				<Tag key="IsNoRenderModeElement" value="false"/>
+			</Tags>
+		</SubModule>
+	</SubModules>
+</Module>

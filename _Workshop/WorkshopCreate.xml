@@ -1,0 +1,70 @@
+<Tasks>
+    <CreateItem/>
+    <UpdateItem>
+        <ModuleFolder Value="D:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\Modules\MnB_EnnobleTroop"/>
+                <ItemDescription Value="[b]MnB_EnnobleTroop — Noble Troop Promotion Mappings[/b]
+
+[i]Attach noble troop promotion paths into normal culture promotion trees with minimal footprint and full compatibility with vanilla progression.[/i]
+
+[hr]
+[b]Features[/b]
+[list]
+[*][b]Explicit mappings[/b] — Adds the exact noble -&gt; noble promotion links defined in the mod for supported cultures (empire, aserai, sturgia, vlandia, battania, khuzait).
+[*][b]Fallback mappings[/b] — If a culture is not explicitly mapped, the mod will attempt a safe fallback link from a culture&apos;s basic troop to its elite troop so noble progression is more discoverable.
+[*][b]Non-invasive[/b] — Preserves vanilla lists and only adds links when safe; methods include invoking existing add methods or appending to upgrade collections using reflection.
+[*][b]Validation logging[/b] — Optional validation log writes a report to your Documents path so you can confirm which links were added or skipped.
+[*][b]Lightweight[/b] — No heavy assets, just code that adjusts promotion trees at session launch.
+[/list]
+
+[hr]
+[b]How it works (technical summary)[/b]
+[list]
+[*]On session launch the mod runs `EnnobleTroopSubModule` which ensures mappings:
+    [list]
+    [*]Applies explicit mappings from the internal mapping table.
+    [*]Runs generic fallback mapping for cultures that aren&apos;t explicitly managed.
+    [/list]
+[*]If `enableValidationLog` is true, a detailed validation log is written to:
+    [*]Documents\\Mount and Blade II Bannerlord\\Configs\\ModLogs\\MnB_EnnobleTroop.validation.log
+[*]Configuration is read from `_Module\\ModuleData\\ennobletroop.settings.json`.
+[/list]
+
+[hr]
+[b]Compatibility[/b]
+[list]
+[*][b]Game version:[/b] Tested against v1.3.15 (compatible with vanilla e1.9.0-style data).
+[*]Designed to be compatible with other mods that do not destructively rewrite the same upgrade lists. If another mod already modifies a troop&apos;s upgrade targets in an incompatible way, the mapping may be skipped or reported in the validation log.
+[/list]
+
+[hr]
+[b]Install (manual via Workshop/Uploader)[/b]
+[list]
+[*]Place the `_Module` folder into your Bannerlord `Modules` directory or install via Steam Workshop.
+[*]If you use the included Workshop scripts, package the `_Module` folder and upload the created package with your usual workflow.
+[/list]
+
+[hr]
+[b]Configuration[/b]
+[list]
+[*]Open `_Module\\ModuleData\\ennobletroop.settings.json` to toggle validation logging:
+    [code]{&quot;enableValidationLog&quot;: true}[/code]
+[*]Set to `false` to disable log writes.
+[/list]
+
+[hr]
+[b]Notes &amp; Troubleshooting[/b]
+[list]
+[*]If an explicit mapping references a character ID that does not exist in your current mod list or game data, that mapping is skipped and logged.
+[*]If you see unexpected behavior, enable validation logging and inspect the validation file in your Documents folder for details of added/skipped links.
+[*]This mod only runs on session/game launch; changes are not persisted to XML files, they are applied in-memory for the running session.
+[/list]"/>
+        <Tags>
+            <Tag Value="Troops"/>
+            <Tag Value="Native"/>
+            <Tag Value="Singleplayer"/>
+            <Tag Value="v1.3.15"/>
+        </Tags>
+        <Image Value="G:\games\bannerlord\MnB_EnnobleTroop\Image.png"/>
+        <Visibility Value="Private"/>
+    </UpdateItem>
+</Tasks>
