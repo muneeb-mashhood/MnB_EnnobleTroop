@@ -1,0 +1,11 @@
+{
+  "mappings": [
+    { "cultureId": "empire", "sourceId": "imperial_infantryman", "targetId": "imperial_vigla_recruit" },
+    { "cultureId": "aserai", "sourceId": "aserai_mameluke_soldier", "targetId": "aserai_youth" },
+    { "cultureId": "sturgia", "sourceId": "sturgian_warrior", "targetId": "sturgian_warrior_son" },
+    { "cultureId": "vlandia", "sourceId": "vlandian_spearman", "targetId": "vlandian_gallant" },
+    { "cultureId": "battania", "sourceId": "battanian_skirmisher", "targetId": "battanian_highborn_warrior" },
+    { "cultureId": "khuzait", "sourceId": "khuzait_raider", "targetId": "khuzait_qanqli" },
+    { "cultureId": "nord", "sourceId": "nord_drengr", "targetId": "nord_ungmann" }
+  ]
+}

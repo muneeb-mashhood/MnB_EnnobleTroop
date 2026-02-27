@@ -99,6 +99,10 @@ namespace MnBEnnobleTroop
           {
             explicitFailed++;
             explicitDetails.Add($"[Explicit][{mapping.CultureId}] {mapping.SourceId} -> {mapping.TargetId} | status=Failed sourceResolved={source.StringId} targetResolved={target.StringId} beforeTargets=[{beforeTargets}] reason={debugReason}");
+            if (validationLogEnabled)
+            {
+              explicitDetails.Add("[Explicit][DIAGNOSTIC] Reflection dump:\n" + GetReflectionDiagnostics(source));
+            }
           }
         }
         catch (Exception exception)
@@ -143,6 +147,38 @@ namespace MnBEnnobleTroop
 
         try
         {
+          // If source already upgrades to an intermediate troop that itself upgrades to the desired elite,
+          // avoid adding a direct basic->elite mapping (prevents skipping a tier).
+          var skipBecauseIntermediate = false;
+          try
+          {
+            var existing = basic?.UpgradeTargets;
+            if (existing != null)
+            {
+              foreach (var intermediate in existing)
+              {
+                if (intermediate == null) continue;
+                try
+                {
+                  if (HasUpgradeTarget(intermediate, elite))
+                  {
+                    genericAlready++;
+                    fallbackDetails.Add($"[Fallback][{cultureId}] {basic.StringId} -> {elite.StringId} | status=Skipped reason=HasIntermediateUpgrade intermediate={intermediate.StringId}");
+                    skipBecauseIntermediate = true;
+                    break;
+                  }
+                }
+                catch { }
+              }
+            }
+          }
+          catch { }
+
+          if (skipBecauseIntermediate)
+          {
+            continue;
+          }
+
           var status = EnsureUpgradeLink(basic, elite, out var debugReason);
           if (status == LinkStatus.Added)
           {
@@ -158,6 +194,10 @@ namespace MnBEnnobleTroop
           {
             genericFailed++;
             fallbackDetails.Add($"[Fallback][{cultureId}] {basic.StringId} -> {elite.StringId} | status=Failed reason={debugReason}");
+            if (validationLogEnabled)
+            {
+              fallbackDetails.Add("[Fallback][DIAGNOSTIC] Reflection dump:\n" + GetReflectionDiagnostics(basic));
+            }
           }
         }
         catch (Exception exception)
@@ -325,6 +365,73 @@ namespace MnBEnnobleTroop
       }
     }
 
+    private static string GetReflectionDiagnostics(CharacterObject source)
+    {
+      try
+      {
+        var sb = new StringBuilder();
+        var type = source.GetType();
+        sb.AppendLine($"Type: {type.FullName}");
+
+        var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        sb.AppendLine("Methods (add/upgrade candidates):");
+        foreach (var m in type.GetMethods(flags).OrderBy(x => x.Name))
+        {
+          try
+          {
+            var name = m.Name;
+            if (name.IndexOf("add", StringComparison.OrdinalIgnoreCase) < 0 && name.IndexOf("upgrade", StringComparison.OrdinalIgnoreCase) < 0 && !string.Equals(name, "AddUpgradeTarget", StringComparison.OrdinalIgnoreCase) && !string.Equals(name, "AddUpgradeTargets", StringComparison.OrdinalIgnoreCase))
+            {
+              continue;
+            }
+            var parameters = m.GetParameters();
+            var paramTypes = string.Join(",", parameters.Select(p => p.ParameterType.Name + " " + p.Name));
+            sb.AppendLine($" - {name}({paramTypes})");
+          }
+          catch { }
+        }
+
+        sb.AppendLine("Fields (upgrade-like):");
+        foreach (var f in type.GetFields(flags).OrderBy(x => x.Name))
+        {
+          try
+          {
+            if (f.FieldType == null) continue;
+            if (!typeof(IEnumerable).IsAssignableFrom(f.FieldType)) continue;
+            if (f.Name.IndexOf("upgrade", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            var value = f.GetValue(source);
+            var isList = value is IList;
+            var hasAdd = value != null && value.GetType().GetMethods(flags).Any(mm => string.Equals(mm.Name, "Add", StringComparison.OrdinalIgnoreCase));
+            sb.AppendLine($" - {f.Name}: FieldType={f.FieldType.Name} valueNull={(value==null)} isList={isList} hasAdd={hasAdd}");
+          }
+          catch { }
+        }
+
+        sb.AppendLine("Properties (upgrade-like):");
+        foreach (var p in type.GetProperties(flags).OrderBy(x => x.Name))
+        {
+          try
+          {
+            if (p.PropertyType == null) continue;
+            if (!typeof(IEnumerable).IsAssignableFrom(p.PropertyType)) continue;
+            if (p.Name.IndexOf("upgrade", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            object value = null;
+            try { value = p.GetValue(source); } catch { }
+            var isList = value is IList;
+            var hasAdd = value != null && value.GetType().GetMethods(flags).Any(mm => string.Equals(mm.Name, "Add", StringComparison.OrdinalIgnoreCase));
+            sb.AppendLine($" - {p.Name}: PropType={p.PropertyType.Name} valueNull={(value==null)} isList={isList} hasAdd={hasAdd}");
+          }
+          catch { }
+        }
+
+        return sb.ToString();
+      }
+      catch (Exception ex)
+      {
+        return "(failed to gather diagnostics: " + ex.Message + ")";
+      }
+    }
+
     private static CharacterObject ResolveCharacterObject(string id)
     {
       if (string.IsNullOrEmpty(id))
@@ -381,17 +488,34 @@ namespace MnBEnnobleTroop
 
     private static string GetUpgradeTargetList(CharacterObject source)
     {
-      if (source?.UpgradeTargets == null)
+      try
       {
+        if (source?.UpgradeTargets == null)
+        {
+          return string.Empty;
+        }
+
+        return string.Join(",", source.UpgradeTargets.Where(x => x != null).Select(x => x.StringId));
+      }
+      catch
+      {
+        // Some CharacterObject implementations may throw when accessing UpgradeTargets
+        // Treat as no upgrade targets available and continue.
         return string.Empty;
       }
-
-      return string.Join(",", source.UpgradeTargets.Where(x => x != null).Select(x => x.StringId));
     }
 
     private static bool HasUpgradeTarget(CharacterObject source, CharacterObject target)
     {
-      return source.UpgradeTargets != null && source.UpgradeTargets.Any(upgrade => upgrade != null && upgrade.StringId == target.StringId);
+      try
+      {
+        return source.UpgradeTargets != null && source.UpgradeTargets.Any(upgrade => upgrade != null && upgrade.StringId == target.StringId);
+      }
+      catch
+      {
+        // Accessing UpgradeTargets may throw (NotSupported); treat as no target present to allow add attempts
+        return false;
+      }
     }
 
     private static bool TryAddWithMethod(CharacterObject source, CharacterObject target, out string reason)
@@ -401,18 +525,83 @@ namespace MnBEnnobleTroop
       var methods = source.GetType().GetMethods(flags);
       foreach (var method in methods)
       {
-        if (!string.Equals(method.Name, "AddUpgradeTarget", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(method.Name, "AddUpgradeTargets", StringComparison.OrdinalIgnoreCase))
+        // Prefer explicit AddUpgradeTarget(s) methods
+        if (string.Equals(method.Name, "AddUpgradeTarget", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(method.Name, "AddUpgradeTargets", StringComparison.OrdinalIgnoreCase))
         {
-          continue;
+          var parameters = method.GetParameters();
+          if (parameters.Length == 1 && parameters[0].ParameterType.IsAssignableFrom(typeof(CharacterObject)))
+          {
+            try
+            {
+              method.Invoke(source, new object[] { target });
+              reason = $"Method:{method.Name}";
+              return true;
+            }
+            catch
+            {
+              continue;
+            }
+          }
         }
 
-        var parameters = method.GetParameters();
-        if (parameters.Length == 1 && parameters[0].ParameterType.IsAssignableFrom(typeof(CharacterObject)))
+        // Fallback: try any method that looks like it can add or upgrade (broader heuristics)
+        try
         {
-          method.Invoke(source, new object[] { target });
-          reason = $"Method:{method.Name}";
-          return true;
+          var parameters2 = method.GetParameters();
+          if (parameters2.Length == 1)
+          {
+            var pType = parameters2[0].ParameterType;
+            if (pType.IsAssignableFrom(typeof(CharacterObject)))
+            {
+              if (method.Name.IndexOf("add", StringComparison.OrdinalIgnoreCase) >= 0 || method.Name.IndexOf("upgrade", StringComparison.OrdinalIgnoreCase) >= 0)
+              {
+                try { method.Invoke(source, new object[] { target }); reason = $"Method:{method.Name}"; return true; } catch { }
+              }
+            }
+            else if (pType.IsAssignableFrom(typeof(string)))
+            {
+              // some methods may accept a string id
+              if (method.Name.IndexOf("add", StringComparison.OrdinalIgnoreCase) >= 0 || method.Name.IndexOf("upgrade", StringComparison.OrdinalIgnoreCase) >= 0)
+              {
+                try { method.Invoke(source, new object[] { target.StringId }); reason = $"Method:{method.Name}"; return true; } catch { }
+              }
+            }
+            else if (pType.IsArray)
+            {
+              var elemType = pType.GetElementType();
+              if (elemType != null && elemType.IsAssignableFrom(typeof(CharacterObject)))
+              {
+                try
+                {
+                  // build new array from existing via property if available, else empty
+                  object existing = null;
+                  try { existing = source.GetType().GetProperty("UpgradeTargets", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(source); } catch { }
+                  Array newArr;
+                  if (existing is Array exArr)
+                  {
+                    var len = exArr.Length;
+                    newArr = Array.CreateInstance(elemType, len + 1);
+                    Array.Copy(exArr, newArr, len);
+                    newArr.SetValue(target, len);
+                  }
+                  else
+                  {
+                    newArr = Array.CreateInstance(elemType, 1);
+                    newArr.SetValue(target, 0);
+                  }
+                  method.Invoke(source, new object[] { newArr });
+                  reason = $"MethodArray:{method.Name}";
+                  return true;
+                }
+                catch { }
+              }
+            }
+          }
+        }
+        catch
+        {
+          // ignore and continue
         }
       }
 
@@ -450,17 +639,55 @@ namespace MnBEnnobleTroop
 
         if (value is IList list)
         {
-          list.Add(target);
-          reason = $"IListField:{field.Name}";
-          return true;
+          try
+          {
+            list.Add(target);
+            reason = $"IListField:{field.Name}";
+            return true;
+          }
+          catch
+          {
+            // collection might be read-only; continue trying other fields
+            continue;
+          }
+        }
+
+        // If the field is an array (e.g. CharacterObject[]), replace it with a new array containing the added target
+        if (value is Array arr)
+        {
+          try
+          {
+            var elemType = arr.GetType().GetElementType();
+            if (elemType != null && elemType.IsAssignableFrom(typeof(CharacterObject)))
+            {
+              var len = arr.Length;
+              var newArr = Array.CreateInstance(elemType, len + 1);
+              Array.Copy(arr, newArr, len);
+              newArr.SetValue(target, len);
+              field.SetValue(source, newArr);
+              reason = $"ArrayField:{field.Name}";
+              return true;
+            }
+          }
+          catch
+          {
+            continue;
+          }
         }
 
         var addMethod = value.GetType().GetMethod("Add", flags, null, new[] { typeof(CharacterObject) }, null);
         if (addMethod != null)
         {
-          addMethod.Invoke(value, new object[] { target });
-          reason = $"CollectionAddField:{field.Name}";
-          return true;
+          try
+          {
+            addMethod.Invoke(value, new object[] { target });
+            reason = $"CollectionAddField:{field.Name}";
+            return true;
+          }
+          catch
+          {
+            continue;
+          }
         }
 
         var genericAdd = value.GetType().GetMethods(flags)
@@ -469,9 +696,123 @@ namespace MnBEnnobleTroop
                                  && m.GetParameters()[0].ParameterType.IsAssignableFrom(typeof(CharacterObject)));
         if (genericAdd != null)
         {
-          genericAdd.Invoke(value, new object[] { target });
-          reason = $"GenericAddField:{field.Name}";
-          return true;
+          try
+          {
+            genericAdd.Invoke(value, new object[] { target });
+            reason = $"GenericAddField:{field.Name}";
+            return true;
+          }
+          catch
+          {
+            continue;
+          }
+        }
+      }
+
+      // Try properties as well (some implementations expose collections via properties)
+      var properties = source.GetType().GetProperties(flags);
+      foreach (var prop in properties)
+      {
+        try
+        {
+          if (prop.PropertyType == null)
+            continue;
+
+          if (!typeof(IEnumerable).IsAssignableFrom(prop.PropertyType))
+            continue;
+
+          if (prop.Name.IndexOf("upgrade", StringComparison.OrdinalIgnoreCase) < 0)
+            continue;
+
+          var valueProp = prop.GetValue(source);
+          if (valueProp == null)
+            continue;
+
+          if (valueProp is IList listProp)
+          {
+            try
+            {
+              listProp.Add(target);
+              reason = $"IListProperty:{prop.Name}";
+              return true;
+            }
+            catch
+            {
+              continue;
+            }
+          }
+
+          // If the property is an array (e.g. CharacterObject[]) and has a setter, set a new array with the appended target
+          if (valueProp is Array arrProp)
+          {
+            try
+            {
+              var elemType = arrProp.GetType().GetElementType();
+              if (elemType != null && elemType.IsAssignableFrom(typeof(CharacterObject)))
+              {
+                var len = arrProp.Length;
+                var newArr = Array.CreateInstance(elemType, len + 1);
+                Array.Copy(arrProp, newArr, len);
+                newArr.SetValue(target, len);
+                try
+                {
+                  prop.SetValue(source, newArr);
+                }
+                catch
+                {
+                  // fallback to setting backing field if property setter throws
+                  var backing = source.GetType().GetField("<" + prop.Name + ">k__BackingField", flags);
+                  if (backing != null)
+                  {
+                    backing.SetValue(source, newArr);
+                  }
+                }
+                reason = $"ArrayProperty:{prop.Name}";
+                return true;
+              }
+            }
+            catch
+            {
+              continue;
+            }
+          }
+
+          var addMethodProp = valueProp.GetType().GetMethod("Add", flags, null, new[] { typeof(CharacterObject) }, null);
+          if (addMethodProp != null)
+          {
+            try
+            {
+              addMethodProp.Invoke(valueProp, new object[] { target });
+              reason = $"CollectionAddProperty:{prop.Name}";
+              return true;
+            }
+            catch
+            {
+              continue;
+            }
+          }
+
+          var genericAddProp = valueProp.GetType().GetMethods(flags)
+              .FirstOrDefault(m => string.Equals(m.Name, "Add", StringComparison.OrdinalIgnoreCase)
+                                   && m.GetParameters().Length == 1
+                                   && m.GetParameters()[0].ParameterType.IsAssignableFrom(typeof(CharacterObject)));
+          if (genericAddProp != null)
+          {
+            try
+            {
+              genericAddProp.Invoke(valueProp, new object[] { target });
+              reason = $"GenericAddProperty:{prop.Name}";
+              return true;
+            }
+            catch
+            {
+              continue;
+            }
+          }
+        }
+        catch
+        {
+          continue;
         }
       }
 

@@ -1,0 +1,22 @@
+<Tasks>
+    <GetItem>
+        <ItemId Value="3672258695"/>
+    </GetItem>
+    <UpdateItem>
+        <ModuleFolder Value="D:\SteamLibrary\steamapps\common\Mount &amp; Blade II Bannerlord\Modules\MnB_EnnobleTroop"/>
+        <ChangeNotes Value="- v1.3.15
+- Adds automatic ennobling (upgrade links) so basic troops gain the correct elite upgrade targets across cultures.
+- Supports explicit mappings via ennobletroop.mappings.json (use to override specific source→target pairs).
+- Fallback behavior: where no explicit mapping exists the mod will add a sensible basic→elite mapping automatically.
+- Validation log enabled by default: detailed mapping results are written to Documents\Mount and Blade II Bannerlord\Configs\ModLogs\MnB_EnnobleTroop.validation.log.
+- More robust: uses multiple safe methods to add upgrade targets (reduces duplication/conflicts with other mods).
+- Includes WarSails (naval DLC) mapping for nord troops.
+- In-game messages show a short summary of mapping results at session launch." />
+        <Tags> 
+            <Tag Value="Utility" />
+            <Tag Value="Native" />
+            <Tag Value="Singleplayer" />
+            <Tag Value="v1.3.15" />
+        </Tags>
+    </UpdateItem>
+</Tasks>
