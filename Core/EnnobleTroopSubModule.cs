@@ -11,6 +11,7 @@ using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.MountAndBlade;
 using TaleWorlds.ObjectSystem;
+using HarmonyLib;
 
 namespace MnBEnnobleTroop
 {
@@ -29,9 +30,17 @@ namespace MnBEnnobleTroop
 
     private bool _validated;
 
+    private static Harmony harmony;
+
     protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
     {
       base.OnGameStart(game, gameStarterObject);
+
+      if (harmony == null)
+      {
+        harmony = new Harmony("sy.MnBEnnobleTroop");
+        harmony.PatchAll();
+      }
 
       if (_validated)
       {

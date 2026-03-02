@@ -21,3 +21,8 @@ Release/
 
 # Workshop uploader runtime output
 _Workshop/steam_workshop_uploader.txt
+
+# decompile output
+decompiled
+decompiled_vmc
+PartyCharacterVM.cs
