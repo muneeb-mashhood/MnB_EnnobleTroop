@@ -1,6 +1,5 @@
 using HarmonyLib;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -12,6 +11,7 @@ namespace MnBEnnobleTroop
 {
   internal static class UpgradeDebugLog
   {
+    private static readonly bool EnableTraceLog = false;
     private static readonly object Sync = new object();
     private static readonly string LogPath = Path.Combine(
       Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
@@ -22,6 +22,11 @@ namespace MnBEnnobleTroop
 
     public static void Write(string message)
     {
+      if (!EnableTraceLog)
+      {
+        return;
+      }
+
       try
       {
         var directory = Path.GetDirectoryName(LogPath);
@@ -47,8 +52,6 @@ namespace MnBEnnobleTroop
   [HarmonyPatch(typeof(PartyVM), "ExecuteUpgrade")]
   public class PartyVM_ExecuteUpgrade_Patch
   {
-    private static readonly Dictionary<string, int> MappedUsedCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
     public static bool Prefix(PartyVM __instance, PartyCharacterVM troop, int upgradeTargetType, ref int maxUpgradeCount)
     {
       if (troop?.Character?.UpgradeTargets == null)
@@ -77,11 +80,9 @@ namespace MnBEnnobleTroop
         var mappedBaseline = GetMappedBaselineAvailableCount(troop, upgradeTargetType);
         if (mappedBaseline >= 0)
         {
-          var key = BuildMappedKey(troop.Side, troop.Character.StringId, target.StringId);
-          var used = GetMappedUsedCount(key);
-          available = Math.Max(0, mappedBaseline - used);
+          available = mappedBaseline;
           UpgradeDebugLog.Write(
-            $"MappedBudget side={troop.Side} source={troop.Character.StringId} target={target.StringId} baseline={mappedBaseline} used={used} available={available}");
+            $"MappedBaseline side={troop.Side} source={troop.Character.StringId} target={target.StringId} baseline={mappedBaseline} available={available}");
         }
       }
 
@@ -123,17 +124,10 @@ namespace MnBEnnobleTroop
 
     internal static bool TryRegisterMappedUpgrade(PartyScreenLogic.PartyRosterSide side, CharacterObject source, CharacterObject target, int totalNumber)
     {
-      if (source == null || target == null || totalNumber <= 0 || !IsExplicitMappedUpgrade(source, target))
-      {
-        return false;
-      }
-
-      var key = BuildMappedKey(side, source.StringId, target.StringId);
-      var current = GetMappedUsedCount(key);
-      MappedUsedCounts[key] = current + totalNumber;
-      UpgradeDebugLog.Write(
-        $"MappedBudgetConsume side={side} source={source.StringId} target={target.StringId} added={totalNumber} newUsed={MappedUsedCounts[key]}");
-      return true;
+      return source != null
+             && target != null
+             && totalNumber > 0
+             && IsExplicitMappedUpgrade(source, target);
     }
 
     internal static int GetMappedAvailableForUi(PartyCharacterVM troop, int selectedUpgradeIndex)
@@ -155,9 +149,7 @@ namespace MnBEnnobleTroop
         return -1;
       }
 
-      var key = BuildMappedKey(troop.Side, troop.Character.StringId, target.StringId);
-      var used = GetMappedUsedCount(key);
-      return Math.Max(0, baseline - used);
+      return baseline;
     }
 
     private static int GetUpgradeAvailableCount(PartyCharacterVM troop, int upgradeTargetType)
@@ -214,16 +206,6 @@ namespace MnBEnnobleTroop
           && string.Equals(mapping.TargetId, target.StringId, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string BuildMappedKey(PartyScreenLogic.PartyRosterSide side, string sourceId, string targetId)
-    {
-      return side + "|" + sourceId + "|" + targetId;
-    }
-
-    private static int GetMappedUsedCount(string key)
-    {
-      int value;
-      return MappedUsedCounts.TryGetValue(key, out value) ? value : 0;
-    }
   }
 
   [HarmonyPatch(typeof(PartyCharacterVM), "InitializeUpgrades")]
@@ -295,6 +277,7 @@ namespace MnBEnnobleTroop
       public bool Seeded;
       public CharacterObject Target;
       public int SourceBefore;
+      public int SourceXpBefore;
       public int TargetBefore;
       public int TargetAfter;
       public PartyScreenLogic.PartyRosterSide Side;
@@ -327,6 +310,7 @@ namespace MnBEnnobleTroop
         __state.Target = target;
         __state.Side = side;
         __state.SourceBefore = roster.GetTroopCount(command.Character);
+        __state.SourceXpBefore = roster.GetElementXp(command.Character);
         __state.TargetBefore = roster.GetTroopCount(target);
 
         if (roster.FindIndexOfTroop(target) == -1)
@@ -384,9 +368,11 @@ namespace MnBEnnobleTroop
             var xpCostPerTroop = command.Character.GetUpgradeXpCost(PartyBase.MainParty, baselineIndex);
             if (xpCostPerTroop > 0)
             {
-              var currentXp = roster.GetElementXp(command.Character);
+              var xpAfterNative = roster.GetElementXp(command.Character);
               var intendedSpend = xpCostPerTroop * Math.Max(0, command.TotalNumber);
-              var xpSpend = Math.Min(currentXp, Math.Max(0, intendedSpend));
+              var nativeSpend = Math.Max(0, __state.SourceXpBefore - xpAfterNative);
+              var missingSpend = Math.Max(0, intendedSpend - nativeSpend);
+              var xpSpend = Math.Min(xpAfterNative, missingSpend);
               if (xpSpend > 0)
               {
                 roster.AddToCounts(command.Character, 0, false, 0, -xpSpend);
@@ -395,7 +381,8 @@ namespace MnBEnnobleTroop
               UpgradeDebugLog.Write(
                 $"MappedXPSync side={__state.Side} source={command.Character.StringId} target={__state.Target.StringId} " +
                 $"baselineIndex={baselineIndex} xpCostPerTroop={xpCostPerTroop} totalNumber={command.TotalNumber} " +
-                $"currentXpBefore={currentXp} xpSpend={xpSpend} currentXpAfter={roster.GetElementXp(command.Character)}");
+                $"xpBeforeNative={__state.SourceXpBefore} xpAfterNative={xpAfterNative} nativeSpend={nativeSpend} " +
+                $"intendedSpend={intendedSpend} missingSpend={missingSpend} xpSpendApplied={xpSpend} currentXpAfter={roster.GetElementXp(command.Character)}");
             }
           }
         }

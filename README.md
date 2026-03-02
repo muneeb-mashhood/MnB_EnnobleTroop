@@ -1,4 +1,4 @@
-# MnB_EnnobleTroop (Bannerlord 1.3.15)
+# MnB_EnnobleTroop (Bannerlord 1.3.15, Mod v1.1.0.0)
 
 A Mount & Blade II: Bannerlord mod that injects noble troop promotion paths into standard culture troop trees.
 
